@@ -19,7 +19,7 @@ import FeatureRequestCard from "./FeatureRequestCard";
 type InventoryCar = Pick<
   Car,
   "id" | "make" | "model" | "year" | "photo_urls" | "for_sale" | "for_swap" | "sold_at" | "price"
->;
+> & { inventory_status: "available" | "reserved" | "sold" | null };
 
 export default async function BusinessPage() {
   const supabase = await createClient();
@@ -61,7 +61,7 @@ export default async function BusinessPage() {
   const [{ data: cars }, { data: statsRows }, { data: leadsRows }, { data: featureRequests }] = await Promise.all([
     supabase
       .from("cars")
-      .select("id, make, model, year, photo_urls, for_sale, for_swap, sold_at, price")
+      .select("id, make, model, year, photo_urls, for_sale, for_swap, sold_at, price, inventory_status")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .returns<InventoryCar[]>(),
@@ -84,9 +84,9 @@ export default async function BusinessPage() {
     : null;
   const trialActive = Boolean(trialEndsAt && trialEndsAt > new Date());
   const inventory = cars ?? [];
-  const forSaleCount = inventory.filter((c) => c.for_sale && !c.sold_at).length;
-  const forSwapCount = inventory.filter((c) => c.for_swap && !c.sold_at).length;
-  const soldCount = inventory.filter((c) => c.sold_at).length;
+  const forSaleCount = inventory.filter((c) => c.inventory_status === "available" && c.for_sale && !c.sold_at).length;
+  const forSwapCount = inventory.filter((c) => c.inventory_status === "available" && c.for_swap && !c.sold_at).length;
+  const soldCount = inventory.filter((c) => c.inventory_status === "sold" || c.sold_at).length;
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-12 space-y-8">

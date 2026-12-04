@@ -16,7 +16,7 @@ export default function MarkSoldButton({ carId }: { carId: string }) {
     const supabase = createClient();
     await supabase
       .from("cars")
-      .update({ sold_at: new Date().toISOString(), for_sale: false, for_swap: false })
+      .update({ sold_at: new Date().toISOString(), inventory_status: "sold", for_sale: false, for_swap: false })
       .eq("id", carId);
     setLoading(false);
     router.refresh();

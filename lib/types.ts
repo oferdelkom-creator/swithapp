@@ -1,5 +1,6 @@
 export type UserRole = "private" | "dealer" | "importer";
 export type BillingPlan = "subscription" | "per_listing";
+export type InventoryStatus = "available" | "reserved" | "sold";
 export type FuelType = "Petrol" | "Diesel" | "Hybrid" | "Electric" | "Gas";
 export type CarRegion =
   | "North"
@@ -83,6 +84,7 @@ export interface Car {
   listing_fee_paid: boolean;
   boosted_until: string | null;
   sold_at: string | null;
+  inventory_status: InventoryStatus | null;
   is_seed: boolean;
   created_at: string;
   updated_at: string;
