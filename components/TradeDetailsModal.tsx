@@ -3,6 +3,8 @@
 import { useLocale } from "@/components/LocaleProvider";
 import TradeDetailsForm from "@/components/TradeDetailsForm";
 
+type OwnCar = { id: string; make: string; model: string; year: number | null; price: number | null };
+
 // Thin overlay wrapper around TradeDetailsForm for an already signed-in visitor -
 // the swipe fires as soon as they submit. A signed-out visitor gets the same form
 // as the first step of QuickSignupModal instead, followed by phone/OTP.
@@ -10,12 +12,14 @@ export default function TradeDetailsModal({
   candidateMake,
   candidateModel,
   candidatePrice,
+  ownCars,
   onCancel,
   onSubmit,
 }: {
   candidateMake: string;
   candidateModel: string;
   candidatePrice: number | null;
+  ownCars: OwnCar[];
   onCancel: () => void;
   onSubmit: (icebreakerText: string) => void;
 }) {
@@ -27,6 +31,7 @@ export default function TradeDetailsModal({
           candidateMake={candidateMake}
           candidateModel={candidateModel}
           candidatePrice={candidatePrice}
+          ownCars={ownCars}
           submitLabel={t("tradeModal.send")}
           onCancel={onCancel}
           onSubmit={onSubmit}
