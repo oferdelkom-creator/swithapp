@@ -132,6 +132,9 @@ export default function SwipeDeck({
   // (Trade/Buy), via the inline QuickSignupModal below. Starts as the userId prop
   // (set server-side if already logged in) and gets promoted once that happens.
   const [effectiveUserId, setEffectiveUserId] = useState(userId);
+  // This value is intentionally kept in component state only; it is not saved to Supabase or local storage.
+  const [myCarPrice, setMyCarPrice] = useState("");
+  const myCarPriceValue = myCarPrice.trim() ? Number(myCarPrice) : null;
   const cardRef = useRef<DraggableCardHandle>(null);
 
   // Shared by loadDeck() (fetches rows) and the live filter-count preview below
@@ -644,6 +647,29 @@ export default function SwipeDeck({
         </div>
       )}
 
+      {mode === "swap" && effectiveUserId && (
+        <div className="card p-3 mb-3">
+          <label className="block text-sm font-medium mb-1" htmlFor="my-car-price">
+            מחיר הרכב שלך
+          </label>
+          <div className="relative">
+            <span className="absolute inset-y-0 start-3 flex items-center text-neutral-500">₪</span>
+            <input
+              id="my-car-price"
+              type="number"
+              min="0"
+              step="1"
+              inputMode="numeric"
+              value={myCarPrice}
+              onChange={(e) => setMyCarPrice(e.target.value)}
+              placeholder="הזן מחיר משוער"
+              className="field ps-8"
+            />
+          </div>
+          <p className="text-xs text-neutral-500 mt-1">המחיר נשמר בזיכרון העמוד בלבד.</p>
+        </div>
+      )}
+
       {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
 
       {mode === "swap" && effectiveUserId && (lat === null || lon === null) ? (
@@ -668,11 +694,11 @@ export default function SwipeDeck({
               <div className="relative h-[64dvh] max-h-[580px] min-h-[360px] [overscroll-behavior-x:contain]">
                 {peek && (
                   <div key={peek.car_id} className="absolute inset-0 scale-[0.96] opacity-70 translate-y-2">
-                    <CardVisual candidate={peek} photoIndex={0} />
+                    <CardVisual candidate={peek} photoIndex={0} myCarPrice={mode === "swap" && effectiveUserId ? myCarPriceValue : null} />
                   </div>
                 )}
                 <DraggableCard key={current.car_id} ref={cardRef} active onExit={handleExit} onTap={handleTap}>
-                  <CardVisual candidate={current} photoIndex={photoIndex} />
+                  <CardVisual candidate={current} photoIndex={photoIndex} myCarPrice={mode === "swap" && effectiveUserId ? myCarPriceValue : null} />
                 </DraggableCard>
 
                 <div className="absolute bottom-24 inset-x-0 z-20 flex justify-center items-end gap-4 pointer-events-none">
@@ -732,7 +758,7 @@ export default function SwipeDeck({
             className={`${mobileView === "list" ? "grid" : "hidden"} md:grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4`}
           >
             {deck.map((c) => (
-              <GridCard key={c.car_id} candidate={c} />
+              <GridCard key={c.car_id} candidate={c} myCarPrice={mode === "swap" && effectiveUserId ? myCarPriceValue : null} />
             ))}
           </div>
         </>
@@ -784,7 +810,7 @@ export default function SwipeDeck({
   );
 }
 
-function GridCard({ candidate }: { candidate: Candidate }) {
+function GridCard({ candidate, myCarPrice }: { candidate: Candidate; myCarPrice: number | null }) {
   const { t } = useLocale();
   const photo = candidate.photo_urls?.[0];
   const sellerName = isSale(candidate) ? candidate.seller_name : candidate.name;
@@ -806,6 +832,7 @@ function GridCard({ candidate }: { candidate: Candidate }) {
             {t(VEHICLE_TYPES.find((vt) => vt.value === candidate.category)?.labelKey ?? "vehicleType.car")}
           </span>
         )}
+        {myCarPrice !== null && <PriceDifferenceBadge candidatePrice={candidate.price} myCarPrice={myCarPrice} className="absolute bottom-2 start-2" />}
       </div>
       <div className="p-3">
         <p className="text-sm font-medium truncate">
@@ -826,7 +853,7 @@ function GridCard({ candidate }: { candidate: Candidate }) {
   );
 }
 
-function CardVisual({ candidate, photoIndex }: { candidate: Candidate; photoIndex: number }) {
+function CardVisual({ candidate, photoIndex, myCarPrice }: { candidate: Candidate; photoIndex: number; myCarPrice: number | null }) {
   const { t } = useLocale();
   const [broken, setBroken] = useState<Record<number, boolean>>({});
   const photos = candidate.photo_urls ?? [];
@@ -871,6 +898,7 @@ function CardVisual({ candidate, photoIndex }: { candidate: Candidate; photoInde
           {t(VEHICLE_TYPES.find((vt) => vt.value === candidate.category)?.labelKey ?? "vehicleType.car")}
         </span>
       )}
+      {myCarPrice !== null && <PriceDifferenceBadge candidatePrice={candidate.price} myCarPrice={myCarPrice} className="absolute bottom-[78px] start-4 z-10" />}
       {/* Explicit, discoverable "see everything about this car" action, separate
           from the center tap-zone below - the whole point is letting someone who
           wants the full picture find it before they commit to Pass/Trade/Buy. */}
@@ -914,6 +942,28 @@ function CardVisual({ candidate, photoIndex }: { candidate: Candidate; photoInde
         )}
       </div>
     </div>
+  );
+}
+
+function PriceDifferenceBadge({
+  candidatePrice,
+  myCarPrice,
+  className = "",
+}: {
+  candidatePrice: number | null;
+  myCarPrice: number;
+  className?: string;
+}) {
+  if (!Number.isFinite(candidatePrice) || !Number.isFinite(myCarPrice)) return null;
+  const difference = myCarPrice - (candidatePrice as number);
+  const color = difference > 0 ? "bg-green-600" : difference < 0 ? "bg-red-600" : "bg-neutral-600";
+  const message = difference > 0 ? "תקבל" : difference < 0 ? "תשלם" : "ללא הפרש";
+  const amount = Math.abs(difference).toLocaleString("he-IL");
+
+  return (
+    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold text-white shadow ${color} ${className}`}>
+      {difference === 0 ? message : `${message} ₪${amount}`}
+    </span>
   );
 }
 
