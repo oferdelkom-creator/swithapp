@@ -9,6 +9,15 @@ type ImportError = { row: number; field?: string; message: string };
 const MAX_ROWS = 500;
 const MAX_BODY_BYTES = 1_000_000;
 const CURRENT_YEAR = new Date().getFullYear();
+const VEHICLE_TYPES = new Set(["car", "motorcycle", "scooter", "truck", "bus", "caravan", "jet_ski", "atv", "boat"]);
+const FUEL_TYPES = new Set(["Petrol", "Diesel", "Hybrid", "Electric", "Gas"]);
+const REGIONS = new Set(["North", "Haifa", "Center", "Tel Aviv", "Jerusalem", "Shfela", "South", "Judea and Samaria"]);
+
+function optionalBoolean(value: unknown): boolean | undefined {
+  if (value === true || value === false) return value;
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  return ["true", "1", "yes", "כן"].includes(value.trim().toLowerCase());
+}
 
 function fail(error: string, status: number) {
   return NextResponse.json({ success: false, created: 0, updated: 0, skipped: 0, errors: [], error }, { status, headers: { "Cache-Control": "no-store" } });
@@ -43,6 +52,14 @@ function validateRow(raw: ImportRow, index: number): { row: number; data?: Recor
   const yearText = cleanText(raw.year, 8);
   const priceText = cleanText(raw.price, 24);
   const mileageText = cleanText(raw.mileage, 24);
+  const category = cleanText(raw.category, 24);
+  const fuelType = cleanText(raw.fuel_type, 24);
+  const region = cleanText(raw.region, 40);
+  const handText = cleanText(raw.hand, 8);
+
+  if (category && !VEHICLE_TYPES.has(category)) return { row, error: { row, field: "category", message: `סוג רכב לא תקין: ${category}` } };
+  if (fuelType && !FUEL_TYPES.has(fuelType)) return { row, error: { row, field: "fuel_type", message: `סוג דלק לא תקין: ${fuelType}` } };
+  if (region && !REGIONS.has(region)) return { row, error: { row, field: "region", message: `אזור לא תקין: ${region}` } };
 
   if (!make) return { row, error: { row, field: "make", message: "חסר יצרן." } };
   if (!model) return { row, error: { row, field: "model", message: "חסר דגם." } };
@@ -62,12 +79,36 @@ function validateRow(raw: ImportRow, index: number): { row: number; data?: Recor
   if (price === null) return { row, error: { row, field: "price", message: `מחיר לא תקין: ${priceText}` } };
   const mileage = optionalInteger(mileageText, 0, 5_000_000);
   if (mileage === null) return { row, error: { row, field: "mileage", message: `קילומטראז׳ לא תקין: ${mileageText}` } };
+  const hand = optionalInteger(handText, 0, 50);
+  if (hand === null) return { row, error: { row, field: "hand", message: `מספר בעלים לא תקין: ${handText}` } };
 
   const data: Record<string, unknown> = { make, model };
   if (year !== undefined) data.year = year;
   if (price !== undefined) data.price = price;
   if (mileage !== undefined) data.mileage = mileage;
   if (plate) data.plate_number = plate;
+  if (category) data.category = category;
+  if (fuelType) data.fuel_type = fuelType;
+  if (region) data.region = region;
+  if (hand !== undefined) data.hand = hand;
+  const transmission = cleanText(raw.transmission, 32);
+  const color = cleanText(raw.color, 80);
+  const description = cleanText(raw.description, 2000);
+  const wantMake = cleanText(raw.want_make, 60);
+  const wantModel = cleanText(raw.want_model, 80);
+  const wantNotes = cleanText(raw.want_notes, 500);
+  if (transmission) data.transmission = transmission;
+  if (color) data.color = color;
+  if (description) data.description = description;
+  if (wantMake) data.want_make = wantMake;
+  if (wantModel) data.want_model = wantModel;
+  if (wantNotes) data.want_notes = wantNotes;
+  const forSale = optionalBoolean(raw.for_sale);
+  const forSwap = optionalBoolean(raw.for_swap);
+  if (forSale !== undefined) data.for_sale = forSale;
+  if (forSwap !== undefined) data.for_swap = forSwap;
+  const photos = cleanText(raw.photo_urls, 4000).split("|").map((url) => url.trim()).filter((url) => /^https?:\\/\\//i.test(url)).slice(0, 6);
+  if (photos.length) data.photo_urls = photos;
   return { row, data, plateKey };
 }
 
@@ -151,7 +192,7 @@ export async function POST(request: Request) {
           updated += 1;
         } else {
           const { data, error } = await db.from("cars")
-            .insert({ ...normalized.data, user_id: user.id, category: "car", for_sale: true, for_swap: true })
+            .insert({ ...normalized.data, user_id: user.id, category: normalized.data.category ?? "car", for_sale: normalized.data.for_sale ?? true, for_swap: normalized.data.for_swap ?? true })
             .select("id,plate_number")
             .single();
           if (error || !data) {
