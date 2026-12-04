@@ -62,7 +62,6 @@ export default function TradeDetailsForm({
       setSelectionError(t("tradeModal.selectKnownVehicle"));
       return;
     }
-    const selectedCar = ownCars.find((car) => car.id === selectedCarId);
     const lines = [
       t("tradeModal.icebreakerIntro", { make: candidateMake, model: candidateModel }),
       `${t("tradeModal.myCar")}: ${make} ${model} ${year}`.trim(),
@@ -97,6 +96,7 @@ export default function TradeDetailsForm({
           placeholder={t("tradeModal.make")}
           value={make}
           onChange={(e) => {
+            setSelectedCarId("manual");
             setMake(e.target.value);
             setModel("");
             setSelectionError(null);
@@ -115,6 +115,7 @@ export default function TradeDetailsForm({
           placeholder={t("tradeModal.model")}
           value={model}
           onChange={(e) => {
+            setSelectedCarId("manual");
             setModel(e.target.value);
             setSelectionError(null);
           }}
