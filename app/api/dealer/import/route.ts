@@ -204,7 +204,7 @@ export async function POST(request: Request) {
           }
           updated += 1;
         } else {
-          const insertData = { ...normalized.data, user_id: user.id, category: normalized.data.category ?? "car", for_sale: normalized.data.for_sale ?? true, for_swap: normalized.data.for_swap ?? true };
+          const insertData: Record<string, unknown> = { ...normalized.data, user_id: user.id, category: normalized.data.category ?? "car", for_sale: normalized.data.for_sale ?? true, for_swap: normalized.data.for_swap ?? true };
           if (insertData.inventory_status === "sold") {
             insertData.sold_at = new Date().toISOString();
             insertData.for_sale = false;
@@ -212,7 +212,7 @@ export async function POST(request: Request) {
           }
           const { data, error } = await db.from("cars")
             .insert(insertData)
-            .select("id,plate_number")
+            .select("id,plate_number,inventory_status,sold_at")
             .single();
           if (error || !data) {
             skipped += 1;
@@ -221,7 +221,7 @@ export async function POST(request: Request) {
           }
           created += 1;
           const key = normalizePlate(data.plate_number ?? "");
-          if (key) byPlate.set(key, { id: data.id, inventory_status: "available", sold_at: null });
+          if (key) byPlate.set(key, { id: data.id, inventory_status: data.inventory_status, sold_at: data.sold_at });
         }
       } catch {
         skipped += 1;
