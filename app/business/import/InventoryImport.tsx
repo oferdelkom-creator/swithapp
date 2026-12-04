@@ -9,7 +9,7 @@ import type { CarRegion, FuelType, VehicleType } from "@/lib/types";
 const REQUIRED_COLUMNS = ["make", "model"] as const;
 
 function normalizeHeader(header: string): string {
-  const key = header.replace(/^\\uFEFF/, "").trim().toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]/gu, "");
+  const key = header.replace(/^\uFEFF/, "").trim().toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const aliases: Record<string, string> = {
     plate: "plate", platenumber: "plate", licenseplate: "plate", licenseplatenumber: "plate",
     מספררכב: "plate", מספררישוי: "plate", לוחיתרישוי: "plate", רישוי: "plate",
