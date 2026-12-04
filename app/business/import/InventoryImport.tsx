@@ -131,7 +131,7 @@ export default function InventoryImport() {
             year: row.year || "",
             price: row.price || "",
             mileage: row.mileage || "",
-            status: row.status || "available",
+            status: row.status || "",
             transmission: row.transmission || "Automatic",
             category: row.category || "car",
             color: row.color || "",
