@@ -48,6 +48,7 @@ export default function TradeDetailsModal({
           candidateMake={candidateMake}
           candidateModel={candidateModel}
           candidatePrice={candidatePrice}
+          ownCars={ownCars}
           submitLabel={t("tradeModal.send")}
           onCancel={onCancel}
           onSubmit={onSubmit}
