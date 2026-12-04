@@ -14,6 +14,7 @@ import type { Car, SwipeDirection } from "@/lib/types";
 import QuickSignupModal from "@/components/QuickSignupModal";
 import TradeDetailsModal from "@/components/TradeDetailsModal";
 
+
 export default function CarDetail({
   car,
   sellerName,
