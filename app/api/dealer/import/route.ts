@@ -45,7 +45,7 @@ function optionalPrice(value: unknown): number | null | undefined {
   return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1_000_000_000 ? parsed : null;
 }
 
-function validateRow(raw: ImportRow, index: number): { row: number; data?: Record<string, unknown>; plateKey?: string; error?: ImportError } {
+function validateRow(raw: ImportRow, index: number): { row: number; data?: Record<string, unknown>; plateKey?: string; hasExplicitStatus?: boolean; error?: ImportError } {
   const row = Number.isInteger(Number(raw.rowNumber)) && Number(raw.rowNumber) >= 2 ? Number(raw.rowNumber) : index + 2;
   const make = cleanText(raw.make, 60);
   const model = cleanText(raw.model, 80);
@@ -57,9 +57,11 @@ function validateRow(raw: ImportRow, index: number): { row: number; data?: Recor
   const fuelType = cleanText(raw.fuel_type, 24);
   const region = cleanText(raw.region, 40);
   const handText = cleanText(raw.hand, 8);
-  const status = cleanText(raw.status, 24) || "available";
+  const rawStatus = cleanText(raw.status, 24);
+  const hasExplicitStatus = rawStatus !== "";
+  const status = rawStatus || "available";
 
-  if (!INVENTORY_STATUSES.has(status)) return { row, error: { row, field: "status", message: `סטטוס מלאי לא תקין: ${status}` } };
+  if (hasExplicitStatus && !INVENTORY_STATUSES.has(status)) return { row, error: { row, field: "status", message: `סטטוס מלאי לא תקין: ${status}` } };
   if (category && !VEHICLE_TYPES.has(category)) return { row, error: { row, field: "category", message: `סוג רכב לא תקין: ${category}` } };
   if (fuelType && !FUEL_TYPES.has(fuelType)) return { row, error: { row, field: "fuel_type", message: `סוג דלק לא תקין: ${fuelType}` } };
   if (region && !REGIONS.has(region)) return { row, error: { row, field: "region", message: `אזור לא תקין: ${region}` } };
@@ -85,7 +87,8 @@ function validateRow(raw: ImportRow, index: number): { row: number; data?: Recor
   const hand = optionalInteger(handText, 0, 50);
   if (hand === null) return { row, error: { row, field: "hand", message: `מספר בעלים לא תקין: ${handText}` } };
 
-  const data: Record<string, unknown> = { make, model, inventory_status: status };
+  const data: Record<string, unknown> = { make, model };
+  if (hasExplicitStatus) data.inventory_status = status;
   if (year !== undefined) data.year = year;
   if (price !== undefined) data.price = price;
   if (mileage !== undefined) data.mileage = mileage;
@@ -112,7 +115,7 @@ function validateRow(raw: ImportRow, index: number): { row: number; data?: Recor
   if (forSwap !== undefined) data.for_swap = forSwap;
   const photos = cleanText(raw.photo_urls, 4000).split("|").map((url) => url.trim()).filter((url) => url.startsWith("https://") || url.startsWith("http://")).slice(0, 6);
   if (photos.length) data.photo_urls = photos;
-  return { row, data, plateKey };
+  return { row, data, plateKey, hasExplicitStatus };
 }
 
 export async function POST(request: Request) {
@@ -186,14 +189,20 @@ export async function POST(request: Request) {
         if (normalized.plateKey && byPlate.has(normalized.plateKey)) {
           const existing = byPlate.get(normalized.plateKey)!;
           const updateData = { ...normalized.data };
-          if (updateData.inventory_status === "sold") {
+          const existingWasSold = existing.inventory_status === "sold" || Boolean(existing.sold_at);
+          if (!normalized.hasExplicitStatus && existingWasSold) {
+            // A legacy CSV without a status column must not reopen sold inventory.
+            delete updateData.inventory_status;
+            delete updateData.sold_at;
+            delete updateData.for_sale;
+            delete updateData.for_swap;
+          } else if (normalized.hasExplicitStatus && updateData.inventory_status === "sold") {
             updateData.sold_at = new Date().toISOString();
             updateData.for_sale = false;
             updateData.for_swap = false;
-          } else if (existing.inventory_status === "sold" || existing.sold_at) {
+          } else if (normalized.hasExplicitStatus && existingWasSold) {
+            // Explicitly leaving sold clears sold_at but never re-enables sale/swap implicitly.
             updateData.sold_at = null;
-            updateData.for_sale = true;
-            updateData.for_swap = true;
           }
           const { data, error } = await db.from("cars").update(updateData)
             .eq("id", existing.id).eq("user_id", user.id).select("id").maybeSingle();
@@ -205,6 +214,7 @@ export async function POST(request: Request) {
           updated += 1;
         } else {
           const insertData: Record<string, unknown> = { ...normalized.data, user_id: user.id, category: normalized.data.category ?? "car", for_sale: normalized.data.for_sale ?? true, for_swap: normalized.data.for_swap ?? true };
+          if (!normalized.hasExplicitStatus) insertData.inventory_status = "available";
           if (insertData.inventory_status === "sold") {
             insertData.sold_at = new Date().toISOString();
             insertData.for_sale = false;
