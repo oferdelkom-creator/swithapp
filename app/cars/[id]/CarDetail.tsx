@@ -115,7 +115,7 @@ export default function CarDetail({
 
   return (
     <div className="pb-28">
-      <div className="relative w-full h-[75dvh] max-h-[700px] bg-neutral-200">
+      <div className="relative w-full h-[42dvh] min-h-[240px] max-h-[520px] bg-neutral-200 overflow-hidden sm:max-w-2xl sm:mx-auto sm:mt-4 sm:rounded-[20px] sm:h-[50dvh]">
         {photos.length > 0 ? (
           <div
             ref={scrollRef}
