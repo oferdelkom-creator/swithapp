@@ -25,33 +25,67 @@ export default function TradeDetailsModal({
 }) {
   const { t } = useLocale();
   const [ownCars, setOwnCars] = useState<OwnCar[]>([]);
+  // Wait for the visitor's own listed cars before showing the form, so a single
+  // listed car can be preselected instead of making them type it in again.
+  const [ownCarsLoaded, setOwnCarsLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
     async function loadOwnCars() {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user) {
+        if (active) setOwnCarsLoaded(true);
+        return;
+      }
       const { data } = await supabase.from("cars").select("id,make,model,year,price")
         .eq("user_id", user.id).eq("for_swap", true).eq("category", "car")
         .is("sold_at", null).or("inventory_status.is.null,inventory_status.eq.available")
         .order("created_at", { ascending: false }).limit(100);
-      if (active) setOwnCars(data ?? []);
+      if (active) {
+        setOwnCars(data ?? []);
+        setOwnCarsLoaded(true);
+      }
     }
-    void loadOwnCars();
+    loadOwnCars().catch(() => {
+      if (active) setOwnCarsLoaded(true);
+    });
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onCancel();
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [onCancel]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm px-4 pb-4 sm:pb-0">
-      <div className="card p-6 w-full max-w-sm text-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm px-4 pb-4 sm:pb-0"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("tradeModal.title")}
+        className="card p-5 sm:p-6 w-full max-w-sm text-sm max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain"
+      >
+        {!ownCarsLoaded ? (
+          <p className="py-8 text-center text-neutral-500">{t("swipe.loading")}</p>
+        ) : (
         <TradeDetailsForm
           candidateMake={candidateMake}
           candidateModel={candidateModel}
           candidatePrice={candidatePrice}
+          ownCars={ownCars}
           submitLabel={t("tradeModal.send")}
           onCancel={onCancel}
           onSubmit={onSubmit}
         />
+        )}
       </div>
     </div>
   );
