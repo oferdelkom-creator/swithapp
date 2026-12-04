@@ -68,8 +68,7 @@ AS $function$
       where s2.from_user_id = my_id and s2.direction = 'right'
     )) desc,
     distance_km asc nulls last;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.cars_for_sale(my_id uuid DEFAULT NULL::uuid, p_make text DEFAULT NULL::text, p_min_price numeric DEFAULT NULL::numeric, p_max_price numeric DEFAULT NULL::numeric, p_min_year integer DEFAULT NULL::integer, p_max_year integer DEFAULT NULL::integer, p_max_mileage integer DEFAULT NULL::integer, p_transmission text DEFAULT NULL::text, p_category vehicle_type DEFAULT NULL::vehicle_type, p_color text DEFAULT NULL::text, p_fuel_type fuel_type DEFAULT NULL::fuel_type, p_region car_region DEFAULT NULL::car_region, p_max_hand integer DEFAULT NULL::integer, p_model text DEFAULT NULL::text)
  RETURNS TABLE(user_id uuid, seller_name text, seller_role user_role, seller_online boolean, car_id uuid, make text, model text, year integer, mileage integer, transmission text, category vehicle_type, color text, photo_urls text[], price numeric, hand integer, fuel_type fuel_type, region car_region)
@@ -123,5 +122,4 @@ AS $function$
       where s2.from_user_id = my_id and s2.direction = 'right'
     )) desc,
     c.created_at desc;
-$function$
-
+$function$;
