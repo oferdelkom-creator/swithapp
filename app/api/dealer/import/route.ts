@@ -107,7 +107,7 @@ function validateRow(raw: ImportRow, index: number): { row: number; data?: Recor
   const forSwap = optionalBoolean(raw.for_swap);
   if (forSale !== undefined) data.for_sale = forSale;
   if (forSwap !== undefined) data.for_swap = forSwap;
-  const photos = cleanText(raw.photo_urls, 4000).split("|").map((url) => url.trim()).filter((url) => /^https?:\\/\\//i.test(url)).slice(0, 6);
+  const photos = cleanText(raw.photo_urls, 4000).split("|").map((url) => url.trim()).filter((url) => url.startsWith("https://") || url.startsWith("http://")).slice(0, 6);
   if (photos.length) data.photo_urls = photos;
   return { row, data, plateKey };
 }
