@@ -5,19 +5,9 @@ ALTER TABLE public.cars
 ALTER TABLE public.cars
   ALTER COLUMN inventory_status SET DEFAULT 'available';
 
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'public.cars'::regclass
-      AND conname = 'cars_inventory_status_check'
-  ) THEN
-    ALTER TABLE public.cars
-      ADD CONSTRAINT cars_inventory_status_check
-      CHECK (inventory_status IS NULL OR inventory_status IN ('available', 'reserved', 'sold'));
-  END IF;
-END;
-$;
+ALTER TABLE public.cars
+  ADD CONSTRAINT cars_inventory_status_check
+  CHECK (inventory_status IS NULL OR inventory_status IN ('available', 'reserved', 'sold'));
 
 -- Preserve the existing sold state for listings created before this column existed.
 UPDATE public.cars
