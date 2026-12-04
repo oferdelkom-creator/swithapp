@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import ConversationFollowup from "./ConversationFollowup";
 import {useLocale} from "./LocaleProvider";
+import {createClient} from "@/lib/supabase/client";
 import type {AssistantCar,ChatMessage} from "@/lib/assistant";
 type Intent="buy"|"sell"|"swap"|"business";
 const copy={
@@ -20,7 +21,9 @@ export default function HomeAssistant(){
  const [messages,setMessages]=useState<ChatMessage[]>([]),[cars,setCars]=useState<AssistantCar[]>([]),[draft,setDraft]=useState("");
  const [conversationId,setConversationId]=useState<string|null>(null),[noMatch,setNoMatch]=useState(false),[ended,setEnded]=useState(false);
  const bottom=useRef<HTMLDivElement>(null);const controller=useRef<AbortController|null>(null);
- useEffect(()=>{let stopped=false;fetch("/api/visitor",{cache:"no-store"}).then(r=>r.json()).then(data=>{if(!stopped&&data.visitor){setName(data.visitor.contact_name);setStep("intent");}}).catch(()=>{});return()=>{stopped=true;controller.current?.abort();};},[]);
+ useEffect(()=>{let stopped=false;fetch("/api/visitor",{cache:"no-store"}).then(r=>r.json()).then(data=>{if(stopped)return;if(data.visitor){setName(data.visitor.contact_name);setStep("intent");return;}
+  // Signed-in visitor with no saved details yet: prefill the name from the account so only the phone is left to type.
+  const supabase=createClient();return supabase.auth.getUser().then(async({data:{user}})=>{if(!user||stopped)return;const {data:me}=await supabase.from("users").select("name").eq("id",user.id).maybeSingle<{name:string|null}>();const meta=user.user_metadata??{};const known=[me?.name,meta.full_name,meta.name].find(v=>typeof v==="string"&&v.trim().length>=2);if(known&&!stopped)setName(current=>current||String(known).trim().slice(0,80));});}).catch(()=>{});return()=>{stopped=true;controller.current?.abort();};},[]);
  useEffect(()=>{bottom.current?.scrollIntoView({block:"nearest"});},[messages,busy]);
  async function resetDetails(){if(busy)return;if(conversationId&&messages.length&&!ended&&!await finishConversation())return;setBusy(true);try{const r=await fetch("/api/visitor",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reset"})});if(!r.ok)throw Error();setName("");setPhone("");setConsent(false);setMessages([]);setCars([]);setIntent(null);setError("");setStep("details");setConversationId(null);setEnded(false);setNoMatch(false);}catch{setError(c.error);}finally{setBusy(false);}}
  function messageFor(code:string){return code==="hourly_limit"||code==="ai_limit"?c.limit:code==="invalid_details"?c.invalid:c.error;}
