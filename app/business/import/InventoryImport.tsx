@@ -17,11 +17,13 @@ function normalizeHeader(header: string): string {
     year: "year", שנתייצור: "year", שנה: "year",
     price: "price", מחיר: "price",
     mileage: "mileage", odometer: "mileage", נסועה: "mileage", קילומטראז: "mileage", קילומטרז: "mileage",
+    status: "status", inventory_status: "status", מצב: "status", סטטוס: "status",
   };
   return aliases[key] ?? key;
 }
 const VEHICLE_TYPES = new Set<VehicleType>(["car", "motorcycle", "scooter", "truck", "bus", "caravan", "jet_ski", "atv", "boat"]);
 const FUEL_TYPES = new Set<FuelType>(["Petrol", "Diesel", "Hybrid", "Electric", "Gas"]);
+const INVENTORY_STATUSES = new Set(["available", "reserved", "sold"]);
 const REGIONS = new Set<CarRegion>(["North", "Haifa", "Center", "Tel Aviv", "Jerusalem", "Shfela", "South", "Judea and Samaria"]);
 
 type PreviewRow = Record<string, string> & { rowNumber: string; errors: string };
@@ -100,6 +102,7 @@ export default function InventoryImport() {
         if (record.category && !VEHICLE_TYPES.has(record.category as VehicleType)) errors.push("category");
         if (record.fuel_type && !FUEL_TYPES.has(record.fuel_type as FuelType)) errors.push("fuel_type");
         if (record.region && !REGIONS.has(record.region as CarRegion)) errors.push("region");
+        if (record.status && !INVENTORY_STATUSES.has(record.status)) errors.push("status");
         if (record.plate && (!/^[0-9]{7,8}$/.test(record.plate.replace(/[\\s-]/g, "")) || !/^[0-9\\s-]+$/.test(record.plate))) errors.push("plate");
         if (record.year && (!Number.isInteger(Number(record.year)) || Number(record.year) < 1900 || Number(record.year) > new Date().getFullYear() + 2)) errors.push("year");
         if (!isNonNegativeInteger(record.mileage)) errors.push("mileage");
@@ -128,6 +131,7 @@ export default function InventoryImport() {
             year: row.year || "",
             price: row.price || "",
             mileage: row.mileage || "",
+            status: row.status || "available",
             transmission: row.transmission || "Automatic",
             category: row.category || "car",
             color: row.color || "",
