@@ -363,25 +363,11 @@ create trigger on_swipe_created
 -- matches cars_for_sale()'s p_max_mileage below; mileage was already selected/
 -- returned here, just never filterable. p_model added the same day (migration
 -- add_model_filter_to_deck_rpcs) alongside cars_for_sale()'s - see the note there.
-create or replace function public.nearby_swap_cars(
-  my_lat double precision, my_lon double precision, my_id uuid,
-  p_category vehicle_type default null,
-  p_make text default null, p_min_price numeric default null, p_max_price numeric default null,
-  p_min_year integer default null, p_max_year integer default null,
-  p_max_distance_km double precision default null,
-  p_include_dealers boolean default false,
-  p_max_mileage integer default null,
-  p_model text default null
-)
-returns table (
-  user_id uuid, name text, seller_online boolean, lat double precision, lon double precision,
-  distance_km double precision,
-  car_id uuid, make text, model text, year integer, mileage integer, transmission text,
-  category vehicle_type, photo_urls text[], want_make text, want_notes text, price numeric
-)
-language sql
-stable
-as $$
+CREATE OR REPLACE FUNCTION public.nearby_swap_cars(my_lat double precision, my_lon double precision, my_id uuid, p_category vehicle_type DEFAULT NULL::vehicle_type, p_make text DEFAULT NULL::text, p_min_price numeric DEFAULT NULL::numeric, p_max_price numeric DEFAULT NULL::numeric, p_min_year integer DEFAULT NULL::integer, p_max_year integer DEFAULT NULL::integer, p_max_distance_km double precision DEFAULT NULL::double precision, p_include_dealers boolean DEFAULT false, p_max_mileage integer DEFAULT NULL::integer, p_model text DEFAULT NULL::text)
+ RETURNS TABLE(user_id uuid, name text, seller_online boolean, lat double precision, lon double precision, distance_km double precision, car_id uuid, make text, model text, year integer, mileage integer, transmission text, category vehicle_type, photo_urls text[], want_make text, want_notes text, price numeric)
+ LANGUAGE sql
+ STABLE
+AS $function$
   select
     u.id, u.name, (u.last_seen_at > now() - interval '2 minutes'), u.lat, u.lon,
     public.haversine_km(my_lat, my_lon, u.lat, u.lon) as distance_km,
@@ -396,7 +382,6 @@ as $$
       select 1 from public.swipes s
       where s.from_user_id = my_id and s.car_id = c.id and s.direction in ('left', 'right')
     )
-    -- Added 2026-08-15 (migration enforce_blocks_in_messages_and_decks).
     and not exists (
       select 1 from public.blocks b
       where (b.blocker_id = my_id and b.blocked_id = u.id)
@@ -428,7 +413,8 @@ as $$
       where s2.from_user_id = my_id and s2.direction = 'right'
     )) desc,
     distance_km asc nulls last;
-$$;
+$function$
+
 
 -- RPC: sale-deck candidates with filters, excluding already-decided cars.
 -- p_category changed from text to vehicle_type 2026-08-15 (migration
@@ -452,23 +438,11 @@ $$;
 -- panel's Make field became a constrained dropdown (getMakes()) with a cascading
 -- Model dropdown (getModels()) instead of free text, so only a real, known model can
 -- ever be filtered by, matching CarForm's own make/model picker.
-create or replace function public.cars_for_sale(
-  my_id uuid default null,
-  p_make text default null, p_min_price numeric default null, p_max_price numeric default null,
-  p_min_year integer default null, p_max_year integer default null, p_max_mileage integer default null,
-  p_transmission text default null, p_category vehicle_type default null, p_color text default null,
-  p_fuel_type fuel_type default null, p_region car_region default null, p_max_hand integer default null,
-  p_model text default null
-)
-returns table (
-  user_id uuid, seller_name text, seller_role user_role, seller_online boolean,
-  car_id uuid, make text, model text, year integer, mileage integer, transmission text,
-  category vehicle_type, color text, photo_urls text[], price numeric, hand integer,
-  fuel_type fuel_type, region car_region
-)
-language sql
-stable
-as $$
+CREATE OR REPLACE FUNCTION public.cars_for_sale(my_id uuid DEFAULT NULL::uuid, p_make text DEFAULT NULL::text, p_min_price numeric DEFAULT NULL::numeric, p_max_price numeric DEFAULT NULL::numeric, p_min_year integer DEFAULT NULL::integer, p_max_year integer DEFAULT NULL::integer, p_max_mileage integer DEFAULT NULL::integer, p_transmission text DEFAULT NULL::text, p_category vehicle_type DEFAULT NULL::vehicle_type, p_color text DEFAULT NULL::text, p_fuel_type fuel_type DEFAULT NULL::fuel_type, p_region car_region DEFAULT NULL::car_region, p_max_hand integer DEFAULT NULL::integer, p_model text DEFAULT NULL::text)
+ RETURNS TABLE(user_id uuid, seller_name text, seller_role user_role, seller_online boolean, car_id uuid, make text, model text, year integer, mileage integer, transmission text, category vehicle_type, color text, photo_urls text[], price numeric, hand integer, fuel_type fuel_type, region car_region)
+ LANGUAGE sql
+ STABLE
+AS $function$
   select
     u.id, u.name, u.role, (u.last_seen_at > now() - interval '2 minutes'),
     c.id, c.make, c.model, c.year, c.mileage, c.transmission, c.category, c.color,
@@ -477,12 +451,13 @@ as $$
   join public.users u on u.id = c.user_id
   where c.for_sale = true
     and (c.inventory_status is null or c.inventory_status = 'available')
+    and c.is_seed = false
+    and u.is_seed = false
     and (my_id is null or c.user_id <> my_id)
     and not exists (
       select 1 from public.swipes s
       where s.from_user_id = my_id and s.car_id = c.id and s.direction in ('left', 'right')
     )
-    -- Added 2026-08-15 (migration enforce_blocks_in_messages_and_decks).
     and not exists (
       select 1 from public.blocks b
       where (b.blocker_id = my_id and b.blocked_id = c.user_id)
@@ -507,6 +482,7 @@ as $$
     and (p_region is null or c.region = p_region)
     and (p_max_hand is null or c.hand <= p_max_hand)
   order by
+    (u.role in ('dealer', 'importer')) desc,
     (c.boosted_until > now()) desc nulls last,
     (c.make in (
       select c2.make from public.swipes s2
@@ -514,7 +490,8 @@ as $$
       where s2.from_user_id = my_id and s2.direction = 'right'
     )) desc,
     c.created_at desc;
-$$;
+$function$
+
 
 -- RPC: a single dealer/importer's active inventory, for the branded /d/[slug] deck
 -- (added 2026-08-16, migration add_dealer_slug_and_inventory_rpc). Unlike
