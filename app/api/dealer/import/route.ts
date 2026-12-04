@@ -12,6 +12,7 @@ const CURRENT_YEAR = new Date().getFullYear();
 const VEHICLE_TYPES = new Set(["car", "motorcycle", "scooter", "truck", "bus", "caravan", "jet_ski", "atv", "boat"]);
 const FUEL_TYPES = new Set(["Petrol", "Diesel", "Hybrid", "Electric", "Gas"]);
 const REGIONS = new Set(["North", "Haifa", "Center", "Tel Aviv", "Jerusalem", "Shfela", "South", "Judea and Samaria"]);
+const INVENTORY_STATUSES = new Set(["available", "reserved", "sold"]);
 
 function optionalBoolean(value: unknown): boolean | undefined {
   if (value === true || value === false) return value;
@@ -56,7 +57,9 @@ function validateRow(raw: ImportRow, index: number): { row: number; data?: Recor
   const fuelType = cleanText(raw.fuel_type, 24);
   const region = cleanText(raw.region, 40);
   const handText = cleanText(raw.hand, 8);
+  const status = cleanText(raw.status, 24) || "available";
 
+  if (!INVENTORY_STATUSES.has(status)) return { row, error: { row, field: "status", message: `סטטוס מלאי לא תקין: ${status}` } };
   if (category && !VEHICLE_TYPES.has(category)) return { row, error: { row, field: "category", message: `סוג רכב לא תקין: ${category}` } };
   if (fuelType && !FUEL_TYPES.has(fuelType)) return { row, error: { row, field: "fuel_type", message: `סוג דלק לא תקין: ${fuelType}` } };
   if (region && !REGIONS.has(region)) return { row, error: { row, field: "region", message: `אזור לא תקין: ${region}` } };
@@ -82,7 +85,7 @@ function validateRow(raw: ImportRow, index: number): { row: number; data?: Recor
   const hand = optionalInteger(handText, 0, 50);
   if (hand === null) return { row, error: { row, field: "hand", message: `מספר בעלים לא תקין: ${handText}` } };
 
-  const data: Record<string, unknown> = { make, model };
+  const data: Record<string, unknown> = { make, model, inventory_status: status };
   if (year !== undefined) data.year = year;
   if (price !== undefined) data.price = price;
   if (mileage !== undefined) data.mileage = mileage;
@@ -154,16 +157,16 @@ export async function POST(request: Request) {
 
     const { data: existingCars, error: lookupError } = await db
       .from("cars")
-      .select("id,plate_number")
+      .select("id,plate_number,inventory_status,sold_at")
       .eq("user_id", user.id)
       .not("plate_number", "is", null)
       .limit(5000);
     if (lookupError) return fail("database_lookup_failed", 503);
 
-    const byPlate = new Map<string, string>();
+    const byPlate = new Map<string, { id: string; inventory_status: string | null; sold_at: string | null }>();
     for (const car of existingCars ?? []) {
       const key = normalizePlate(car.plate_number ?? "");
-      if (key) byPlate.set(key, car.id);
+      if (key) byPlate.set(key, { id: car.id, inventory_status: car.inventory_status, sold_at: car.sold_at });
     }
 
     let created = 0;
@@ -181,9 +184,19 @@ export async function POST(request: Request) {
 
       try {
         if (normalized.plateKey && byPlate.has(normalized.plateKey)) {
-          const id = byPlate.get(normalized.plateKey)!;
-          const { data, error } = await db.from("cars").update(normalized.data)
-            .eq("id", id).eq("user_id", user.id).select("id").maybeSingle();
+          const existing = byPlate.get(normalized.plateKey)!;
+          const updateData = { ...normalized.data };
+          if (updateData.inventory_status === "sold") {
+            updateData.sold_at = new Date().toISOString();
+            updateData.for_sale = false;
+            updateData.for_swap = false;
+          } else if (existing.inventory_status === "sold" || existing.sold_at) {
+            updateData.sold_at = null;
+            updateData.for_sale = true;
+            updateData.for_swap = true;
+          }
+          const { data, error } = await db.from("cars").update(updateData)
+            .eq("id", existing.id).eq("user_id", user.id).select("id").maybeSingle();
           if (error || !data) {
             skipped += 1;
             errors.push({ row: normalized.row, field: "plate", message: error ? "שגיאה בעדכון הרכב." : "הרכב לעדכון לא נמצא במלאי שלך." });
@@ -191,8 +204,14 @@ export async function POST(request: Request) {
           }
           updated += 1;
         } else {
+          const insertData = { ...normalized.data, user_id: user.id, category: normalized.data.category ?? "car", for_sale: normalized.data.for_sale ?? true, for_swap: normalized.data.for_swap ?? true };
+          if (insertData.inventory_status === "sold") {
+            insertData.sold_at = new Date().toISOString();
+            insertData.for_sale = false;
+            insertData.for_swap = false;
+          }
           const { data, error } = await db.from("cars")
-            .insert({ ...normalized.data, user_id: user.id, category: normalized.data.category ?? "car", for_sale: normalized.data.for_sale ?? true, for_swap: normalized.data.for_swap ?? true })
+            .insert(insertData)
             .select("id,plate_number")
             .single();
           if (error || !data) {
@@ -202,7 +221,7 @@ export async function POST(request: Request) {
           }
           created += 1;
           const key = normalizePlate(data.plate_number ?? "");
-          if (key) byPlate.set(key, data.id);
+          if (key) byPlate.set(key, { id: data.id, inventory_status: "available", sold_at: null });
         }
       } catch {
         skipped += 1;
