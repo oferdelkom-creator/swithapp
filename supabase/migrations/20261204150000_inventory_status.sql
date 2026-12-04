@@ -16,8 +16,8 @@ BEGIN
       ADD CONSTRAINT cars_inventory_status_check
       CHECK (inventory_status IS NULL OR inventory_status IN ('available', 'reserved', 'sold'));
   END IF;
-END
-$$;
+END;
+$;
 
 -- Preserve the existing sold state for listings created before this column existed.
 UPDATE public.cars
