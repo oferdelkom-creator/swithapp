@@ -30,23 +30,13 @@ export default async function CarsPage() {
   const atLimit = me?.role === "private" && activeCount >= 2;
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-12 space-y-10">
+    <div className="max-w-2xl mx-auto px-4 py-8 space-y-8">
       <div>
         <h1 className="text-2xl font-bold mb-1">{t("cars.title")}</h1>
         <p className="text-neutral-500">{t("cars.subtitle")}</p>
       </div>
 
-      <section>
-        <h2 className="font-medium mb-4">{t("cars.addTitle")}</h2>
-        {atLimit ? (
-          <div className="rounded-[20px] shadow-[0_4px_20px_rgba(0,0,0,0.08)] bg-white p-5 text-sm text-neutral-600">
-            {t("cars.limitReached")}
-          </div>
-        ) : (
-          <CarForm />
-        )}
-      </section>
-
+      {!!cars?.length && (
       <section>
         <h2 className="font-medium mb-4">{t("cars.myListings", { count: cars?.length ?? 0 })}</h2>
         <div className="space-y-4">
@@ -75,7 +65,7 @@ export default async function CarsPage() {
                       {c.for_sale ? t("cars.forSale") : ""}
                       {c.for_sale && c.for_swap ? " · " : ""}
                       {c.for_swap ? t("cars.forSwap") : ""}
-                      {c.price ? ` · ₪${c.price}` : ""}
+                      {c.price ? ` · ₪${Number(c.price).toLocaleString("he-IL")}` : ""}
                       {c.for_swap && c.want_make
                         ? ` · ${t("cars.looking", { make: c.want_make, model: c.want_model ?? "" })}`
                         : ""}
@@ -95,6 +85,34 @@ export default async function CarsPage() {
             <p className="text-neutral-500 text-sm">{t("cars.empty")}</p>
           )}
         </div>
+      </section>
+      )}
+
+      <section>
+        {atLimit ? (
+          <>
+            <h2 className="font-medium mb-4">{t("cars.addTitle")}</h2>
+            <div className="rounded-[20px] shadow-[0_4px_20px_rgba(0,0,0,0.08)] bg-white p-5 text-sm text-neutral-600">
+              {t("cars.limitReached")}
+            </div>
+          </>
+        ) : cars?.length ? (
+          // With listings already on the page, keep the long add-car form folded so
+          // the visitor's own cars are the first thing they see.
+          <details>
+            <summary className="btn-primary inline-flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
+              <span aria-hidden="true">+</span> {t("cars.addTitle")}
+            </summary>
+            <div className="mt-4">
+              <CarForm />
+            </div>
+          </details>
+        ) : (
+          <>
+            <h2 className="font-medium mb-4">{t("cars.addTitle")}</h2>
+            <CarForm />
+          </>
+        )}
       </section>
     </div>
   );

@@ -274,7 +274,7 @@ export default function CarForm({ car }: { car?: Car }) {
           </div>
           {lookupMessage && <p className="text-xs text-muted mt-1">{lookupMessage}</p>}
         </div>
-      <div className="relative w-full aspect-[4/5] bg-neutral-100">
+      <div className={`relative w-full bg-neutral-100 ${photoUrls[0] ? "aspect-[4/3]" : "aspect-[16/7]"}`}>
         {photoUrls[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={photoUrls[0]} alt="" className="absolute inset-0 w-full h-full object-cover" />
