@@ -53,12 +53,6 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
   const sellerOnline = !!seller?.last_seen_at && new Date(seller.last_seen_at) > twoMinutesAgo;
 
   const isOwner = user ? car.user_id === user.id : false;
-  const { data: ownCars } = user && !isOwner
-    ? await supabase.from("cars").select("id,make,model,year,price")
-      .eq("user_id", user.id).eq("for_swap", true).eq("category", "car")
-      .is("sold_at", null).or("inventory_status.is.null,inventory_status.eq.available")
-      .order("created_at", { ascending: false }).limit(100)
-    : { data: [] };
   let alreadyLiked = false;
   let existingMatchId: string | null = null;
 
@@ -89,7 +83,6 @@ export default async function CarDetailPage({ params }: { params: Promise<{ id: 
       sellerName={seller?.name ?? ""}
       sellerMemberSinceYear={seller?.created_at ? new Date(seller.created_at).getFullYear() : null}
       sellerOnline={sellerOnline}
-      ownCars={ownCars ?? []}
       userId={user?.id ?? null}
       isOwner={isOwner}
       initiallyLiked={alreadyLiked}
