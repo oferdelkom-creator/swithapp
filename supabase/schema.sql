@@ -149,6 +149,7 @@ create table public.cars (
   -- flips for_sale/for_swap off, which is what actually drops it out of
   -- cars_for_sale()/nearby_swap_cars() - no RPC changes needed for this.
   sold_at timestamptz,
+  inventory_status text default 'available' check (inventory_status is null or inventory_status in ('available', 'reserved', 'sold')),
   is_seed boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -389,6 +390,7 @@ as $$
   from public.users u
   join public.cars c on c.user_id = u.id
   where c.for_swap = true
+    and (c.inventory_status is null or c.inventory_status = 'available')
     and u.id <> my_id
     and not exists (
       select 1 from public.swipes s
@@ -474,6 +476,7 @@ as $$
   from public.cars c
   join public.users u on u.id = c.user_id
   where c.for_sale = true
+    and (c.inventory_status is null or c.inventory_status = 'available')
     and (my_id is null or c.user_id <> my_id)
     and not exists (
       select 1 from public.swipes s
