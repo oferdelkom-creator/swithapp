@@ -5,6 +5,8 @@ import { useLocale } from "@/components/LocaleProvider";
 import { getMakes, getModels, OTHER } from "@/lib/vehicleData";
 
 const CAR_MAKES = getMakes("car").filter((make) => make !== OTHER);
+type OwnCar = { id: string; make: string; model: string; year: number | null; price: number | null };
+
 const YEARS = Array.from({ length: new Date().getFullYear() - 1989 }, (_, index) => String(new Date().getFullYear() - index));
 
 // The "describe your own car" fields shared by TradeDetailsModal (signed-in users)
@@ -14,6 +16,7 @@ export default function TradeDetailsForm({
   candidateMake,
   candidateModel,
   candidatePrice,
+  ownCars = [],
   submitLabel,
   onCancel,
   onSubmit,
@@ -21,15 +24,18 @@ export default function TradeDetailsForm({
   candidateMake: string;
   candidateModel: string;
   candidatePrice: number | null;
+  ownCars?: OwnCar[];
   submitLabel: string;
   onCancel: () => void;
   onSubmit: (icebreakerText: string) => void;
 }) {
   const { t, locale } = useLocale();
-  const [make, setMake] = useState("");
-  const [model, setModel] = useState("");
-  const [year, setYear] = useState("");
-  const [price, setPrice] = useState("");
+  const initialCar = ownCars.length === 1 ? ownCars[0] : null;
+  const [selectedCarId, setSelectedCarId] = useState(initialCar?.id ?? "");
+  const [make, setMake] = useState(initialCar?.make ?? "");
+  const [model, setModel] = useState(initialCar?.model ?? "");
+  const [year, setYear] = useState(initialCar?.year ? String(initialCar.year) : "");
+  const [price, setPrice] = useState(initialCar?.price != null ? String(initialCar.price) : "");
   const [notes, setNotes] = useState("");
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const isKnownMake = CAR_MAKES.includes(make);
@@ -40,12 +46,23 @@ export default function TradeDetailsForm({
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat(locale === "he" ? "he-IL" : locale === "ru" ? "ru-RU" : "en-US").format(amount);
 
+  function handleOwnCarChange(value: string) {
+    setSelectedCarId(value);
+    const selectedCar = ownCars.find((car) => car.id === value);
+    setMake(selectedCar?.make ?? "");
+    setModel(selectedCar?.model ?? "");
+    setYear(selectedCar?.year != null ? String(selectedCar.year) : "");
+    setPrice(selectedCar?.price != null ? String(selectedCar.price) : "");
+    setSelectionError(null);
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!isKnownMake || !modelOptions.includes(model) || !year) {
+    if ((!ownCars.some((car) => car.id === selectedCarId) && (!isKnownMake || !modelOptions.includes(model))) || !year) {
       setSelectionError(t("tradeModal.selectKnownVehicle"));
       return;
     }
+    const selectedCar = ownCars.find((car) => car.id === selectedCarId);
     const lines = [
       t("tradeModal.icebreakerIntro", { make: candidateMake, model: candidateModel }),
       `${t("tradeModal.myCar")}: ${make} ${model} ${year}`.trim(),
@@ -61,6 +78,18 @@ export default function TradeDetailsForm({
       <p className="text-neutral-500 text-xs">
         {t("tradeModal.subtitle", { make: candidateMake, model: candidateModel })}
       </p>
+      {ownCars.length > 0 && (
+        <select value={selectedCarId} onChange={(e) => handleOwnCarChange(e.target.value)} className="field w-full" aria-label={t("tradeModal.selectOwnCar")}>
+          <option value="">{t("tradeModal.selectOwnCar")}</option>
+          {ownCars.map((car) => (
+            <option key={car.id} value={car.id}>
+              {[car.make, car.model, car.year].filter(Boolean).join(" ")}
+              {car.price != null ? ` — ₪${Number(car.price).toLocaleString()}` : ""}
+            </option>
+          ))}
+          <option value="manual">{t("tradeModal.manualCar")}</option>
+        </select>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <input
           required
