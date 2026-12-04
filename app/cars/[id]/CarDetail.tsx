@@ -14,7 +14,6 @@ import type { Car, SwipeDirection } from "@/lib/types";
 import QuickSignupModal from "@/components/QuickSignupModal";
 import TradeDetailsModal from "@/components/TradeDetailsModal";
 
-type OwnTradeCar = { id: string; make: string; model: string; year: number | null; price: number | null };
 
 export default function CarDetail({
   car,
@@ -22,7 +21,6 @@ export default function CarDetail({
   sellerMemberSinceYear,
   sellerOnline,
   userId,
-  ownCars,
   isOwner,
   initiallyLiked,
   existingMatchId,
@@ -32,7 +30,6 @@ export default function CarDetail({
   sellerMemberSinceYear: number | null;
   sellerOnline: boolean;
   userId: string | null;
-  ownCars: OwnTradeCar[];
   isOwner: boolean;
   initiallyLiked: boolean;
   existingMatchId: string | null;
@@ -298,7 +295,6 @@ export default function CarDetail({
           candidateMake={car.make}
           candidateModel={car.model}
           candidatePrice={car.price}
-          ownCars={ownCars}
           onCancel={() => setTradeDetailsOpen(false)}
           onSubmit={(details) => {
             setTradeDetailsOpen(false);
