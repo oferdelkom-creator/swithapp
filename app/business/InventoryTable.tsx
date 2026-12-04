@@ -61,14 +61,19 @@ export default function InventoryTable({ inventory }: { inventory: InventoryCar[
       patch.for_sale = true;
       patch.for_swap = true;
     }
-    const supabase = createClient();
-    const { error: updateError } = await supabase.from("cars").update(patch).eq("id", car.id);
-    setSavingCarId(null);
-    if (updateError) {
+    try {
+      const supabase = createClient();
+      const { error: updateError } = await supabase.from("cars").update(patch).eq("id", car.id);
+      if (updateError) {
+        setError(t("business.statusUpdateError"));
+        return;
+      }
+      router.refresh();
+    } catch {
       setError(t("business.statusUpdateError"));
-      return;
+    } finally {
+      setSavingCarId(null);
     }
-    router.refresh();
   }
 
   return (
