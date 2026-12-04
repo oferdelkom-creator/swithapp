@@ -72,7 +72,12 @@ export default function QuickSignupModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm px-4 pb-4 sm:pb-0">
-      <div className="card p-6 w-full max-w-sm space-y-3 text-sm">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("quickAuth.title")}
+        className="card p-5 sm:p-6 w-full max-w-sm space-y-3 text-sm max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain"
+      >
         {step === "trade" && (
           <TradeDetailsForm
             candidateMake={candidateMake}

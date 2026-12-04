@@ -45,6 +45,8 @@ export default function CarDetail({
   const [authPrompt, setAuthPrompt] = useState<{ showTradeDetails: boolean } | null>(null);
   const [effectiveUserId, setEffectiveUserId] = useState(userId);
   const photos = car.photo_urls ?? [];
+  const formatNumber = (value: number) =>
+    new Intl.NumberFormat(locale === "he" ? "he-IL" : locale === "ru" ? "ru-RU" : locale === "ar" ? "ar-IL" : "en-US").format(value);
 
   function handleGalleryScroll() {
     const el = scrollRef.current;
@@ -112,7 +114,7 @@ export default function CarDetail({
   }
 
   return (
-    <div className="pb-24">
+    <div className="pb-28">
       <div className="relative w-full h-[75dvh] max-h-[700px] bg-neutral-200">
         {photos.length > 0 ? (
           <div
@@ -176,9 +178,9 @@ export default function CarDetail({
           </h1>
           <p className="text-neutral-500 mt-1">
             {[
-              car.price ? `₪${car.price}` : t("swipe.noPriceListed"),
+              car.price ? `₪${formatNumber(car.price)}` : t("swipe.noPriceListed"),
               car.region ? regionLabel(car.region, locale) : null,
-              car.mileage != null ? `${car.mileage} ${t("swipe.km")}` : null,
+              car.mileage != null ? `${formatNumber(car.mileage)} ${t("swipe.km")}` : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -261,31 +263,40 @@ export default function CarDetail({
 
       {!isOwner && !car.sold_at && (
         <div className="fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-neutral-200 pb-[env(safe-area-inset-bottom)]">
-          <div className="max-w-2xl mx-auto flex justify-center items-center gap-6 py-3">
-            <button
-              onClick={handlePass}
-              disabled={swiping}
-              aria-label={t("swipe.skip")}
-              className="w-[52px] h-[52px] rounded-full bg-gray-400 shadow-lg text-white text-lg flex items-center justify-center disabled:opacity-50"
-            >
-              ✕
-            </button>
-            <button
-              onClick={handleTrade}
-              disabled={swiping}
-              aria-label={t("swipe.maybe")}
-              className="w-[52px] h-[52px] rounded-full bg-amber-500 shadow-lg text-white flex items-center justify-center disabled:opacity-50"
-            >
-              <TradeIcon />
-            </button>
-            <button
-              onClick={handleBuy}
-              disabled={swiping}
-              aria-label={t("swipe.interested")}
-              className="w-[52px] h-[52px] rounded-full bg-green-500 shadow-lg text-white text-lg flex items-center justify-center disabled:opacity-50"
-            >
-              ♥
-            </button>
+          <div className="max-w-2xl mx-auto flex justify-center items-center gap-8 pt-2 pb-2">
+            <div className="flex flex-col items-center gap-1">
+              <button
+                onClick={handlePass}
+                disabled={swiping}
+                aria-label={t("swipe.skip")}
+                className="w-[52px] h-[52px] rounded-full bg-gray-400 shadow-lg text-white text-lg flex items-center justify-center disabled:opacity-50"
+              >
+                ✕
+              </button>
+              <span aria-hidden="true" className="text-xs font-medium text-gray-500">{t("swipe.passLabel")}</span>
+            </div>
+            <div className="flex flex-col items-center gap-1">
+              <button
+                onClick={handleTrade}
+                disabled={swiping}
+                aria-label={t("swipe.proposeTrade")}
+                className="w-[52px] h-[52px] rounded-full bg-amber-500 shadow-lg text-white flex items-center justify-center disabled:opacity-50"
+              >
+                <TradeIcon />
+              </button>
+              <span aria-hidden="true" className="text-xs font-medium text-amber-600">{t("swipe.tradeLabel")}</span>
+            </div>
+            <div className="flex flex-col items-center gap-1">
+              <button
+                onClick={handleBuy}
+                disabled={swiping}
+                aria-label={t("swipe.interested")}
+                className="w-[52px] h-[52px] rounded-full bg-green-500 shadow-lg text-white text-lg flex items-center justify-center disabled:opacity-50"
+              >
+                ♥
+              </button>
+              <span aria-hidden="true" className="text-xs font-medium text-green-600">{t("swipe.buyLabel")}</span>
+            </div>
           </div>
         </div>
       )}
