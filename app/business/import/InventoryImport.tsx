@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
 import { useLocale } from "@/components/LocaleProvider";
 import type { CarRegion, FuelType, VehicleType } from "@/lib/types";
 
@@ -68,7 +67,7 @@ function isNonNegativeInteger(value: string): boolean {
   return !value || (Number.isInteger(Number(value)) && Number(value) >= 0);
 }
 
-export default function InventoryImport({ userId }: { userId: string }) {
+export default function InventoryImport() {
   const { t } = useLocale();
   const [rows, setRows] = useState<PreviewRow[]>([]);
   const [fileName, setFileName] = useState("");
