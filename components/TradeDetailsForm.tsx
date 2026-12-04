@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale } from "@/components/LocaleProvider";
 import { getMakes, getModels, OTHER } from "@/lib/vehicleData";
 
@@ -38,6 +38,16 @@ export default function TradeDetailsForm({
   const [price, setPrice] = useState(initialCar?.price != null ? String(initialCar.price) : "");
   const [notes, setNotes] = useState("");
   const [selectionError, setSelectionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (ownCars.length !== 1 || selectedCarId) return;
+    const car = ownCars[0];
+    setSelectedCarId(car.id);
+    setMake(car.make);
+    setModel(car.model);
+    setYear(car.year != null ? String(car.year) : "");
+    setPrice(car.price != null ? String(car.price) : "");
+  }, [ownCars, selectedCarId]);
   const isKnownMake = CAR_MAKES.includes(make);
   const modelOptions = isKnownMake ? getModels("car", make).filter((modelOption) => modelOption !== OTHER) : [];
   const ownCarPrice = Number(price);
