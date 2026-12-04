@@ -7,6 +7,20 @@ import { useLocale } from "@/components/LocaleProvider";
 import type { CarRegion, FuelType, VehicleType } from "@/lib/types";
 
 const REQUIRED_COLUMNS = ["make", "model"] as const;
+
+function normalizeHeader(header: string): string {
+  const key = header.replace(/^\\uFEFF/, "").trim().toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]/gu, "");
+  const aliases: Record<string, string> = {
+    plate: "plate", platenumber: "plate", licenseplate: "plate", licenseplatenumber: "plate",
+    מספררכב: "plate", מספררישוי: "plate", לוחיתרישוי: "plate", רישוי: "plate",
+    make: "make", manufacturer: "make", יצרן: "make", יצרנית: "make",
+    model: "model", דגם: "model",
+    year: "year", שנתייצור: "year", שנה: "year",
+    price: "price", מחיר: "price",
+    mileage: "mileage", odometer: "mileage", נסועה: "mileage", קילומטראז: "mileage", קילומטרז: "mileage",
+  };
+  return aliases[key] ?? key;
+}
 const VEHICLE_TYPES = new Set<VehicleType>(["car", "motorcycle", "scooter", "truck", "bus", "caravan", "jet_ski", "atv", "boat"]);
 const FUEL_TYPES = new Set<FuelType>(["Petrol", "Diesel", "Hybrid", "Electric", "Gas"]);
 const REGIONS = new Set<CarRegion>(["North", "Haifa", "Center", "Tel Aviv", "Jerusalem", "Shfela", "South", "Judea and Samaria"]);
@@ -70,7 +84,7 @@ export default function InventoryImport({ userId }: { userId: string }) {
       setMessage(t("inventoryImport.emptyFile"));
       return;
     }
-    const headers = parsed[0].map((header) => header.trim().toLowerCase());
+    const headers = parsed[0].map(normalizeHeader);
     const missing = REQUIRED_COLUMNS.filter((column) => !headers.includes(column));
     if (missing.length) {
       setRows([]);
@@ -87,7 +101,8 @@ export default function InventoryImport({ userId }: { userId: string }) {
         if (record.category && !VEHICLE_TYPES.has(record.category as VehicleType)) errors.push("category");
         if (record.fuel_type && !FUEL_TYPES.has(record.fuel_type as FuelType)) errors.push("fuel_type");
         if (record.region && !REGIONS.has(record.region as CarRegion)) errors.push("region");
-        if (record.year && (!Number.isInteger(Number(record.year)) || Number(record.year) < 1900)) errors.push("year");
+        if (record.plate && (!/^[0-9]{7,8}$/.test(record.plate.replace(/[\\s-]/g, "")) || !/^[0-9\\s-]+$/.test(record.plate))) errors.push("plate");
+        if (record.year && (!Number.isInteger(Number(record.year)) || Number(record.year) < 1900 || Number(record.year) > new Date().getFullYear() + 2)) errors.push("year");
         if (!isNonNegativeInteger(record.mileage)) errors.push("mileage");
         if (!isNonNegativeNumber(record.price)) errors.push("price");
         if (!isNonNegativeInteger(record.hand)) errors.push("hand");
@@ -101,36 +116,64 @@ export default function InventoryImport({ userId }: { userId: string }) {
     if (!validRows.length) return;
     setLoading(true);
     setMessage(null);
-    const payload = validRows.map((row) => ({
-      user_id: userId,
-      make: row.make,
-      model: row.model,
-      year: row.year ? Number(row.year) : null,
-      mileage: row.mileage ? Number(row.mileage) : null,
-      transmission: row.transmission || "Automatic",
-      category: (row.category || "car") as VehicleType,
-      color: row.color || null,
-      plate_number: row.plate_number || null,
-      description: row.description || null,
-      price: row.price ? Number(row.price) : null,
-      hand: row.hand ? Number(row.hand) : null,
-      fuel_type: (row.fuel_type || null) as FuelType | null,
-      region: (row.region || null) as CarRegion | null,
-      for_sale: booleanValue(row.for_sale, true),
-      for_swap: booleanValue(row.for_swap, true),
-      want_make: row.want_make || null,
-      want_model: row.want_model || null,
-      photo_urls: row.photo_urls ? row.photo_urls.split("|").map((url) => url.trim()).filter(Boolean).slice(0, 6) : [],
-    }));
-    const supabase = createClient();
-    const { error } = await supabase.from("cars").insert(payload);
-    setLoading(false);
-    if (error) {
-      setMessage(error.message);
-      return;
+    try {
+      const response = await fetch("/api/dealer/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rows: validRows.map((row) => ({
+            rowNumber: Number(row.rowNumber),
+            plate: row.plate || "",
+            make: row.make,
+            model: row.model,
+            year: row.year || "",
+            price: row.price || "",
+            mileage: row.mileage || "",
+            transmission: row.transmission || "Automatic",
+            category: row.category || "car",
+            color: row.color || "",
+            description: row.description || "",
+            hand: row.hand || "",
+            fuel_type: row.fuel_type || "",
+            region: row.region || "",
+            for_sale: row.for_sale,
+            for_swap: row.for_swap,
+            want_make: row.want_make || "",
+            want_model: row.want_model || "",
+            want_notes: row.want_notes || "",
+            photo_urls: row.photo_urls || "",
+          })),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage(t("inventoryImport.serverError"));
+        return;
+      }
+      setMessage(t("inventoryImport.result", {
+        created: result.created ?? 0,
+        updated: result.updated ?? 0,
+        skipped: result.skipped ?? 0,
+      }));
+      const serverErrors = new Map<number, string>();
+      for (const item of result.errors ?? []) {
+        serverErrors.set(Number(item.row), item.message || t("inventoryImport.serverError"));
+      }
+      if (serverErrors.size) {
+        setRows((current) => current
+          .filter((row) => row.errors || serverErrors.has(Number(row.rowNumber)))
+          .map((row) => ({
+            ...row,
+            errors: row.errors || serverErrors.get(Number(row.rowNumber)) || "",
+          })));
+      } else {
+        setRows([]);
+      }
+    } catch {
+      setMessage(t("inventoryImport.serverError"));
+    } finally {
+      setLoading(false);
     }
-    setMessage(t("inventoryImport.success", { count: payload.length }));
-    setRows([]);
   }
 
   const invalidCount = rows.filter((row) => row.errors).length;
