@@ -83,7 +83,7 @@ revoke all on function public.dealer_lead_from_swipe() from public, anon, authen
 -- Called by the client right after its 'maybe' swipe was inserted. The dealer is the
 -- car's owner as stored in cars (never taken from the client), and the caller must
 -- already have a 'maybe' swipe on that car, so the swipe RLS (daily cap, roles) has
--- already been applied. Returns true when a lead was written.
+-- already been applied. Sold cars are skipped. Returns true when a lead was written.
 create or replace function public.submit_swap_request(p_car_id uuid, p_details text)
 returns boolean
 language plpgsql
@@ -105,7 +105,9 @@ begin
     into v_dealer, v_label
   from public.cars c
   join public.users d on d.id = c.user_id and d.role in ('dealer', 'importer')
-  where c.id = p_car_id;
+  where c.id = p_car_id
+    and c.sold_at is null
+    and c.inventory_status is distinct from 'sold';
 
   if v_dealer is null or v_dealer = me then
     return false;
