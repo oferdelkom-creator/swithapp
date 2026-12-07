@@ -173,6 +173,27 @@ export default function Boards({
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState(emptyLead);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [reply, setReply] = useState<{ lead: DealerLead; text: string; loading: boolean; error: string | null } | null>(null);
+
+  async function draftReply(lead: DealerLead) {
+    setReply({ lead, text: "", loading: true, error: null });
+    try {
+      const res = await fetch("/api/dealer/lead-reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId: lead.id }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || typeof body.text !== "string") {
+        const msg = body.error === "hourly_limit" || body.error === "ai_limit" ? "הגעתם למגבלת הניסוחים לשעה. נסו שוב מאוחר יותר." : "הניסוח נכשל. נסו שוב.";
+        setReply({ lead, text: "", loading: false, error: msg });
+        return;
+      }
+      setReply({ lead, text: body.text, loading: false, error: null });
+    } catch {
+      setReply({ lead, text: "", loading: false, error: "הניסוח נכשל. נסו שוב." });
+    }
+  }
 
   const today = todayIso();
   const q = query.trim().toLowerCase();
@@ -436,6 +457,50 @@ export default function Boards({
         </form>
       )}
 
+      {board === "leads" && reply && (
+        <section className="card space-y-3 border-emerald-300 p-4" aria-live="polite">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-semibold">✦ הצעת תשובה ל{reply.lead.name}</h2>
+            <button className="text-sm text-neutral-500" onClick={() => setReply(null)}>
+              סגירה
+            </button>
+          </div>
+          {reply.loading ? (
+            <p className="text-sm text-neutral-500">העוזר מנסח הודעה…</p>
+          ) : reply.error ? (
+            <p role="alert" className="text-sm text-red-600">{reply.error}</p>
+          ) : (
+            <>
+              <textarea
+                aria-label="נוסח ההודעה"
+                className="field min-h-28"
+                value={reply.text}
+                onChange={(e) => setReply({ ...reply, text: e.target.value })}
+              />
+              <p className="text-xs text-neutral-500">ההודעה לא נשלחת אוטומטית. בדקו, ערכו ושלחו מהוואטסאפ שלכם.</p>
+              <div className="flex flex-wrap gap-2">
+                {reply.lead.phone && (
+                  <a
+                    className="btn-primary"
+                    href={`${whatsappUrl(reply.lead.phone)}?text=${encodeURIComponent(reply.text)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    פתיחה בוואטסאפ
+                  </a>
+                )}
+                <button className="btn-secondary" onClick={() => void navigator.clipboard?.writeText(reply.text).catch(() => {})}>
+                  העתקה
+                </button>
+                <button className="btn-secondary" onClick={() => void draftReply(reply.lead)}>
+                  נוסח אחר
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
       {view === "table" && board === "leads" && (
         <div className="space-y-4">
           {visibleLeads.length === 0 && <p className="text-sm text-neutral-500">{leads.length ? "לא נמצאו תוצאות." : "עדיין אין לידים. לייקים על הרכבים שלכם ב-SwitchApp ייכנסו לכאן אוטומטית, ואפשר להוסיף ליד ידנית."}</p>}
@@ -498,7 +563,13 @@ export default function Boards({
                               <FollowUp date={l.follow_up_on} />
                             </div>
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="whitespace-nowrap px-3 py-2">
+                            <button
+                              className="me-3 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                              onClick={() => void draftReply(l)}
+                            >
+                              ✦ נסח תשובה
+                            </button>
                             <button className="text-xs text-red-600" onClick={() => void deleteLead(l.id)} aria-label={`מחיקת ${l.name}`}>
                               מחיקה
                             </button>
