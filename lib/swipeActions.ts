@@ -30,6 +30,19 @@ export async function performSwipe(
     return { capReached: true, match: null };
   }
 
+  if (direction === "maybe") {
+    // A swap request: the swipe row has no room for the trade details, so hand them
+    // to the car's dealer board separately. The server picks the dealer from the car
+    // and checks this swipe exists; for a private seller's car it does nothing. A
+    // failure here must not undo the swipe the visitor already made.
+    const { error: requestError } = await supabase.rpc("submit_swap_request", {
+      p_car_id: carId,
+      p_details: icebreakerText,
+    });
+    if (requestError) console.warn("submit_swap_request failed", requestError.message);
+    return { capReached: false, match: null };
+  }
+
   if (direction !== "right") {
     return { capReached: false, match: null };
   }

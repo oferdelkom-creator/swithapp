@@ -5,9 +5,13 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { normalizeVehicleMake } from "@/lib/vehicleMake";
 import type { InventoryStatus } from "@/lib/types";
+import { LEAD_COLUMNS } from "./leadColumns";
 
 export type LeadStatus = "new" | "in_progress" | "test_drive" | "offer" | "won" | "lost";
 export type LeadSource = "manual" | "switchapp" | "website" | "whatsapp" | "phone" | "facebook" | "walk_in" | "other";
+// manual: added by the dealer. interest: an anonymous like. swap_request: a customer
+// sent their own car's details asking to trade it in.
+export type LeadKind = "manual" | "interest" | "swap_request";
 export type LotStage = "arrived" | "prep" | "ready";
 type CarStage = LotStage | "reserved" | "sold";
 
@@ -22,6 +26,8 @@ export type DealerLead = {
   assignee: string | null;
   follow_up_on: string | null;
   notes: string | null;
+  kind: LeadKind;
+  request_details: string | null;
   created_at: string;
 };
 
@@ -201,7 +207,7 @@ export default function Boards({
   const visibleLeads = useMemo(
     () =>
       leads.filter(
-        (l) => !q || [l.name, l.phone, l.car_label, l.assignee, l.notes].some((v) => v?.toLowerCase().includes(q))
+        (l) => !q || [l.name, l.phone, l.car_label, l.assignee, l.notes, l.request_details].some((v) => v?.toLowerCase().includes(q))
       ),
     [leads, q]
   );
@@ -260,7 +266,7 @@ export default function Boards({
     const { data, error: e2 } = await createClient()
       .from("dealer_leads")
       .insert(row)
-      .select("id, name, phone, car_id, car_label, source, status, assignee, follow_up_on, notes, created_at")
+      .select(LEAD_COLUMNS)
       .single<DealerLead>();
     if (e2 || !data) {
       setError("הוספת הליד נכשלה. נסו שוב.");
@@ -503,7 +509,7 @@ export default function Boards({
 
       {view === "table" && board === "leads" && (
         <div className="space-y-4">
-          {visibleLeads.length === 0 && <p className="text-sm text-neutral-500">{leads.length ? "לא נמצאו תוצאות." : "עדיין אין לידים. לייקים על הרכבים שלכם ב-SwitchApp ייכנסו לכאן אוטומטית, ואפשר להוסיף ליד ידנית."}</p>}
+          {visibleLeads.length === 0 && <p className="text-sm text-neutral-500">{leads.length ? "לא נמצאו תוצאות." : "עדיין אין לידים. בקשות החלפה ולייקים (אנונימיים) על הרכבים שלכם ב-SwitchApp ייכנסו לכאן אוטומטית, ואפשר להוסיף ליד ידנית."}</p>}
           {LEAD_STATUSES.map((st) => {
             const rows = visibleLeads.filter((l) => l.status === st.key);
             if (!rows.length) return null;
@@ -530,10 +536,12 @@ export default function Boards({
                           </td>
                           <td className="whitespace-nowrap px-3 py-2 font-medium">
                             {l.name}
-                            {l.source === "switchapp" && !l.phone && (
-                              <span className="ms-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-700" title="הלקוח סימן לייק לרכב. אין עדיין הסכמה ליצירת קשר.">
-                                התעניינות
-                              </span>
+                            <KindBadge kind={l.kind} />
+                            {l.request_details && (
+                              <details className="mt-1 max-w-xs whitespace-normal text-xs font-normal text-neutral-600">
+                                <summary className="cursor-pointer text-amber-700">פרטי הבקשה</summary>
+                                <p className="mt-1 whitespace-pre-line">{l.request_details}</p>
+                              </details>
                             )}
                           </td>
                           <td className="whitespace-nowrap px-3 py-2">
@@ -671,7 +679,7 @@ export default function Boards({
           {(board === "leads" ? LEAD_STATUSES : CAR_STAGES).map((st) => {
             const items =
               board === "leads"
-                ? visibleLeads.filter((l) => l.status === st.key).map((l) => ({ id: l.id, title: l.name, sub: l.car_label ?? "", extra: <FollowUp date={l.follow_up_on} /> }))
+                ? visibleLeads.filter((l) => l.status === st.key).map((l) => ({ id: l.id, title: <>{l.name}<KindBadge kind={l.kind} /></>, sub: l.car_label ?? "", extra: <FollowUp date={l.follow_up_on} /> }))
                 : visibleCars
                     .filter((c) => carStage(c, lot[c.id]) === st.key)
                     .map((c) => ({ id: c.id, title: carName(c), sub: ils(c.price), extra: <span>{daysOnLot(c.created_at)} ימים במגרש</span> }));
@@ -705,4 +713,20 @@ export default function Boards({
       )}
     </div>
   );
+}
+
+function KindBadge({ kind }: { kind: LeadKind }) {
+  if (kind === "swap_request")
+    return (
+      <span className="ms-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-normal text-amber-800" title="הלקוח שלח את פרטי הרכב שלו ומבקש להחליף אותו ברכב הזה.">
+        בקשת החלפה
+      </span>
+    );
+  if (kind === "interest")
+    return (
+      <span className="ms-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-700" title="לקוח אנונימי סימן לייק לרכב. אין הסכמה ליצירת קשר.">
+        התעניינות
+      </span>
+    );
+  return null;
 }
