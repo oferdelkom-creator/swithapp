@@ -129,6 +129,21 @@ export default async function BusinessPage() {
       </div>
 
       <Link
+        href="/business/boards"
+        className="block overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-l from-blue-50 to-indigo-50 p-5 transition hover:border-blue-400"
+      >
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-lg font-bold text-brand-blue-dark">ניהול המגרש</p>
+            <p className="mt-1 text-sm leading-6 text-neutral-600">
+              לוח לידים ולוח מלאי: סטטוסים, אחראי, תזכורות מעקב, עלויות ורווח לכל רכב.
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full bg-brand-blue px-3 py-1.5 text-xs font-bold text-white">חדש</span>
+        </div>
+      </Link>
+
+      <Link
         href="/business/campaigns"
         className="block overflow-hidden rounded-2xl border border-cyan-200 bg-gradient-to-l from-cyan-50 to-blue-50 p-5 transition hover:border-cyan-400"
       >
