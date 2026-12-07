@@ -145,24 +145,5 @@ $$;
 revoke all on function public.submit_swap_request(uuid, text) from public, anon;
 grant execute on function public.submit_swap_request(uuid, text) to authenticated;
 
--- ── Backfill: swap requests from the last 30 days ───────────────────────
--- Their details were never stored, so these leads carry a name and car only.
-insert into public.dealer_leads (dealer_id, name, car_id, car_label, source, kind, customer_user_id, created_at)
-select distinct on (s.to_user_id, s.from_user_id, s.car_id)
-       s.to_user_id,
-       coalesce(nullif(trim(customer.name), ''), 'לקוח מ-SwitchApp'),
-       s.car_id,
-       trim(concat_ws(' ', c.make, c.model, c.year::text)),
-       'switchapp',
-       'swap_request',
-       s.from_user_id,
-       s.created_at
-from public.swipes s
-join public.users dealer on dealer.id = s.to_user_id and dealer.role in ('dealer', 'importer')
-join public.users customer on customer.id = s.from_user_id
-left join public.cars c on c.id = s.car_id
-where s.direction = 'maybe'
-  and s.created_at > now() - interval '30 days'
-order by s.to_user_id, s.from_user_id, s.car_id, s.created_at desc
-on conflict (dealer_id, customer_user_id, car_id) where customer_user_id is not null
-do update set kind = 'swap_request', name = excluded.name;
+-- No backfill of older swap requests: their details were never stored, and a name
+-- without the request is not something the customer sent to the dealer.

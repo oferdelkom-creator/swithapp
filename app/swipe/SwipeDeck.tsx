@@ -338,7 +338,9 @@ export default function SwipeDeck({
     );
   }
 
-  async function swipe(candidate: Candidate, uid: string, direction: SwipeDirection, icebreakerText: string) {
+  // Returns false only when a swap request did not reach the dealer: the card stays
+  // so the visitor can send it again.
+  async function swipe(candidate: Candidate, uid: string, direction: SwipeDirection, icebreakerText: string): Promise<boolean> {
     setError(null);
     const supabase = createClient();
 
@@ -350,12 +352,17 @@ export default function SwipeDeck({
       icebreakerText,
     });
 
+    if (result.requestFailed) {
+      setError(t("tradeModal.sendFailed"));
+      return false;
+    }
+
     if (result.capReached) {
       setError(t("swipe.swipeCapReached"));
       setLastAction(null);
       setIndex((i) => i + 1);
       setPhotoIndex(0);
-      return;
+      return true;
     }
 
     if (result.match) {
@@ -364,12 +371,17 @@ export default function SwipeDeck({
       const name = isSale(candidate) ? candidate.seller_name : candidate.name;
       setMatchModal({ matchId: result.match.matchId, name });
       setLastAction(null);
+    } else if (direction === "maybe") {
+      // A swap request has already been delivered to the dealer's board, so Undo
+      // can't take it back - not offered, same as for a match.
+      setLastAction(null);
     } else {
       setLastAction({ candidate, direction });
     }
 
     setIndex((i) => i + 1);
     setPhotoIndex(0);
+    return true;
   }
 
   // Undo is gated by the same "Premium users can delete their own swipes" RLS policy
@@ -774,10 +786,11 @@ export default function SwipeDeck({
             setIndex((i) => i + 1);
             setPhotoIndex(0);
           }}
-          onSubmit={(details) => {
+          onSubmit={async (details) => {
             const candidate = tradeCandidate;
-            setTradeCandidate(null);
-            swipe(candidate, effectiveUserId as string, "maybe", details);
+            const ok = await swipe(candidate, effectiveUserId as string, "maybe", details);
+            if (ok) setTradeCandidate(null);
+            return ok;
           }}
         />
       )}

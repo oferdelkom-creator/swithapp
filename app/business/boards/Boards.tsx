@@ -579,12 +579,14 @@ export default function Boards({
                             </div>
                           </td>
                           <td className="whitespace-nowrap px-3 py-2">
-                            <button
-                              className="me-3 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-                              onClick={() => void draftReply(l)}
-                            >
-                              ✦ נסח תשובה
-                            </button>
+                            {l.kind !== "interest" && (
+                              <button
+                                className="me-3 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                                onClick={() => void draftReply(l)}
+                              >
+                                ✦ נסח תשובה
+                              </button>
+                            )}
                             <button className="text-xs text-red-600" onClick={() => void deleteLead(l.id)} aria-label={`מחיקת ${l.name}`}>
                               מחיקה
                             </button>

@@ -47,6 +47,8 @@ export async function POST(request: Request) {
     .eq("dealer_id", user.id)
     .maybeSingle();
   if (!lead) return fail("not_found", 404);
+  // An interest lead is an anonymous like: the customer never agreed to be contacted.
+  if (lead.kind === "interest") return fail("not_contactable", 409);
 
   const { data: allowed, error: limitError } = await db.rpc("consume_assistant_request");
   if (limitError) return fail("temporarily_unavailable", 503);
@@ -65,8 +67,7 @@ export async function POST(request: Request) {
 
   const facts = {
     business_name: me.business_name ?? null,
-    // An interest lead is an anonymous like: there is no real name to greet.
-    customer_first_name: lead.kind === "interest" ? null : String(lead.name).split(" ")[0].slice(0, 40),
+    customer_first_name: String(lead.name).split(" ")[0].slice(0, 40),
     swap_request: lead.kind === "swap_request" ? { customer_trade_in: lead.request_details ? String(lead.request_details).slice(0, 800) : null } : null,
     car: car
       ? {
