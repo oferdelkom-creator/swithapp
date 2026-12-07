@@ -63,7 +63,7 @@ const CAR_STAGES: { key: CarStage; label: string; color: string }[] = [
 
 const SOURCES: { key: LeadSource; label: string }[] = [
   { key: "manual", label: "ידני" },
-  { key: "switchapp", label: "SwitchApp" },
+  { key: "switchapp", label: "לייק ב-SwitchApp" },
   { key: "website", label: "אתר" },
   { key: "whatsapp", label: "וואטסאפ" },
   { key: "phone", label: "טלפון" },
@@ -528,7 +528,14 @@ export default function Boards({
                           <td className="px-3 py-2">
                             <StatusSelect value={l.status} options={LEAD_STATUSES} label={`סטטוס: ${l.name}`} onChange={(v) => void patchLead(l.id, { status: v })} />
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2 font-medium">{l.name}</td>
+                          <td className="whitespace-nowrap px-3 py-2 font-medium">
+                            {l.name}
+                            {l.source === "switchapp" && !l.phone && (
+                              <span className="ms-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-700" title="הלקוח סימן לייק לרכב. אין עדיין הסכמה ליצירת קשר.">
+                                התעניינות
+                              </span>
+                            )}
+                          </td>
                           <td className="whitespace-nowrap px-3 py-2">
                             {l.phone ? (
                               <span className="flex items-center gap-2">
