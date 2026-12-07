@@ -19,7 +19,7 @@ export default async function BoardsPage() {
   const [{ data: leads }, { data: cars }, { data: lot }] = await Promise.all([
     supabase
       .from("dealer_leads")
-      .select("id, name, phone, car_id, car_label, source, status, assignee, follow_up_on, notes, created_at")
+      .select("id, name, phone, car_id, car_label, source, status, assignee, follow_up_on, notes, contact_consent, created_at")
       .eq("dealer_id", user.id)
       .order("created_at", { ascending: false })
       .limit(500)

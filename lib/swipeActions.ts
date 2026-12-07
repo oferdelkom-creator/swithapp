@@ -23,6 +23,13 @@ export async function performSwipe(
     direction,
   });
 
+  // A trade ("maybe") swipe comes from the trade form, whose details are the
+  // icebreakerText. Send them to the dealer's leads board; a retry updates the same
+  // lead instead of adding another. Done even if the swipe row already existed.
+  if (direction === "maybe" && icebreakerText.trim()) {
+    await supabase.rpc("submit_trade_request", { p_car_id: carId, p_details: icebreakerText });
+  }
+
   // RLS doesn't distinguish *why* the insert was blocked, but the daily-cap check is
   // the only one a normal free user hits in practice (role/ownership checks shouldn't
   // fail for a candidate the caller was legitimately shown).

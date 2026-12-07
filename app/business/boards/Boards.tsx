@@ -22,6 +22,7 @@ export type DealerLead = {
   assignee: string | null;
   follow_up_on: string | null;
   notes: string | null;
+  contact_consent: boolean;
   created_at: string;
 };
 
@@ -260,7 +261,7 @@ export default function Boards({
     const { data, error: e2 } = await createClient()
       .from("dealer_leads")
       .insert(row)
-      .select("id, name, phone, car_id, car_label, source, status, assignee, follow_up_on, notes, created_at")
+      .select("id, name, phone, car_id, car_label, source, status, assignee, follow_up_on, notes, contact_consent, created_at")
       .single<DealerLead>();
     if (e2 || !data) {
       setError("הוספת הליד נכשלה. נסו שוב.");
@@ -530,10 +531,21 @@ export default function Boards({
                           </td>
                           <td className="whitespace-nowrap px-3 py-2 font-medium">
                             {l.name}
-                            {l.source === "switchapp" && !l.phone && (
-                              <span className="ms-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-700" title="הלקוח סימן לייק לרכב. אין עדיין הסכמה ליצירת קשר.">
+                            {l.source === "switchapp" && l.contact_consent && (
+                              <span className="ms-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-normal text-violet-700">
+                                בקשת החלפה
+                              </span>
+                            )}
+                            {l.source === "switchapp" && !l.contact_consent && (
+                              <span className="ms-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-700" title="הלקוח סימן לייק לרכב. אין הסכמה ליצירת קשר.">
                                 התעניינות
                               </span>
+                            )}
+                            {l.notes && (
+                              <details className="mt-1 max-w-xs whitespace-normal text-xs font-normal text-neutral-600">
+                                <summary className="cursor-pointer text-brand-blue">פרטים</summary>
+                                <p className="whitespace-pre-line">{l.notes}</p>
+                              </details>
                             )}
                           </td>
                           <td className="whitespace-nowrap px-3 py-2">
@@ -571,12 +583,14 @@ export default function Boards({
                             </div>
                           </td>
                           <td className="whitespace-nowrap px-3 py-2">
+                            {(l.source !== "switchapp" || l.contact_consent) && (
                             <button
                               className="me-3 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                               onClick={() => void draftReply(l)}
                             >
                               ✦ נסח תשובה
                             </button>
+                            )}
                             <button className="text-xs text-red-600" onClick={() => void deleteLead(l.id)} aria-label={`מחיקת ${l.name}`}>
                               מחיקה
                             </button>
