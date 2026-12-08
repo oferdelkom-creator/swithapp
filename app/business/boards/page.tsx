@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Boards, { type BoardCar, type DealerLead, type LotRow } from "./Boards";
+import { LEAD_COLUMNS } from "./leadColumns";
 
 export default async function BoardsPage() {
   const supabase = await createClient();
@@ -19,7 +20,7 @@ export default async function BoardsPage() {
   const [{ data: leads }, { data: cars }, { data: lot }] = await Promise.all([
     supabase
       .from("dealer_leads")
-      .select("id, name, phone, car_id, car_label, source, status, assignee, follow_up_on, notes, created_at")
+      .select(LEAD_COLUMNS)
       .eq("dealer_id", user.id)
       .order("created_at", { ascending: false })
       .limit(500)

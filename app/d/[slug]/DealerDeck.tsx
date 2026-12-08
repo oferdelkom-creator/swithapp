@@ -68,7 +68,9 @@ export default function DealerDeck({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dealerId]);
 
-  async function runSwipe(candidate: DealerCandidate, uid: string, direction: SwipeDirection, icebreakerText: string) {
+  // Returns false only when a swap request did not reach the dealer: the card stays
+  // so the visitor can send it again.
+  async function runSwipe(candidate: DealerCandidate, uid: string, direction: SwipeDirection, icebreakerText: string): Promise<boolean> {
     setError(null);
     const supabase = createClient();
 
@@ -80,11 +82,16 @@ export default function DealerDeck({
       icebreakerText,
     });
 
+    if (result.requestFailed) {
+      setError(t("tradeModal.sendFailed"));
+      return false;
+    }
+
     if (result.capReached) {
       setError(t("swipe.swipeCapReached"));
       setIndex((i) => i + 1);
       setPhotoIndex(0);
-      return;
+      return true;
     }
 
     if (result.match) {
@@ -93,6 +100,7 @@ export default function DealerDeck({
 
     setIndex((i) => i + 1);
     setPhotoIndex(0);
+    return true;
   }
 
   function handleExit(direction: ExitDirection) {
@@ -201,10 +209,11 @@ export default function DealerDeck({
             setIndex((i) => i + 1);
             setPhotoIndex(0);
           }}
-          onSubmit={(details) => {
+          onSubmit={async (details) => {
             const candidate = tradeCandidate;
-            setTradeCandidate(null);
-            runSwipe(candidate, effectiveUserId as string, "maybe", details);
+            const ok = await runSwipe(candidate, effectiveUserId as string, "maybe", details);
+            if (ok) setTradeCandidate(null);
+            return ok;
           }}
         />
       )}

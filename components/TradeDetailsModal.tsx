@@ -21,9 +21,26 @@ export default function TradeDetailsModal({
   candidateModel: string;
   candidatePrice: number | null;
   onCancel: () => void;
-  onSubmit: (icebreakerText: string) => void;
+  // Return false (or a promise of false) when sending failed: the form stays open with
+  // its values so the visitor can send again.
+  onSubmit: (icebreakerText: string) => void | boolean | Promise<boolean | void>;
 }) {
   const { t } = useLocale();
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function handleSubmit(text: string) {
+    if (sending) return;
+    setSending(true);
+    setFailed(false);
+    try {
+      const ok = await onSubmit(text);
+      if (ok === false) setFailed(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSending(false);
+    }
+  }
   const [ownCars, setOwnCars] = useState<OwnCar[]>([]);
   // Wait for the visitor's own listed cars before showing the form, so a single
   // listed car can be preselected instead of making them type it in again.
@@ -76,6 +93,8 @@ export default function TradeDetailsModal({
         {!ownCarsLoaded ? (
           <p className="py-8 text-center text-neutral-500">{t("swipe.loading")}</p>
         ) : (
+        <div aria-busy={sending} className={sending ? "pointer-events-none opacity-60" : undefined}>
+        {failed && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-2 text-red-700">{t("tradeModal.sendFailed")}</p>}
         <TradeDetailsForm
           candidateMake={candidateMake}
           candidateModel={candidateModel}
@@ -83,8 +102,9 @@ export default function TradeDetailsModal({
           ownCars={ownCars}
           submitLabel={t("tradeModal.send")}
           onCancel={onCancel}
-          onSubmit={onSubmit}
+          onSubmit={(text) => void handleSubmit(text)}
         />
+        </div>
         )}
       </div>
     </div>

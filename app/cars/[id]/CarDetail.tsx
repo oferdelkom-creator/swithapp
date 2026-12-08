@@ -64,7 +64,9 @@ export default function CarDetail({
     await runSwipe(effectiveUserId, "right", t("chat.icebreaker"));
   }
 
-  async function runSwipe(uid: string, direction: SwipeDirection, icebreakerText: string) {
+  // Returns false only when a swap request did not reach the dealer: the visitor
+  // stays on the page and can send it again.
+  async function runSwipe(uid: string, direction: SwipeDirection, icebreakerText: string): Promise<boolean> {
     setSwiping(true);
     setError(null);
     const supabase = createClient();
@@ -77,15 +79,20 @@ export default function CarDetail({
     });
     setSwiping(false);
 
+    if (result.requestFailed) {
+      setError(t("tradeModal.sendFailed"));
+      return false;
+    }
     if (result.capReached) {
       setError(t("swipe.swipeCapReached"));
-      return;
+      return true;
     }
     if (result.match) {
       router.push(`/matches/${result.match.matchId}`);
-      return;
+      return true;
     }
     router.back();
+    return true;
   }
 
   function handlePass() {
@@ -307,9 +314,11 @@ export default function CarDetail({
           candidateModel={car.model}
           candidatePrice={car.price}
           onCancel={() => setTradeDetailsOpen(false)}
-          onSubmit={(details) => {
-            setTradeDetailsOpen(false);
-            if (effectiveUserId) runSwipe(effectiveUserId, "maybe", details);
+          onSubmit={async (details) => {
+            if (!effectiveUserId) return false;
+            const ok = await runSwipe(effectiveUserId, "maybe", details);
+            if (ok) setTradeDetailsOpen(false);
+            return ok;
           }}
         />
       )}

@@ -366,6 +366,7 @@ const en = {
   "tradeModal.notes": "Anything else the seller should know",
   "tradeModal.continue": "Continue",
   "tradeModal.send": "Send",
+  "tradeModal.sendFailed": "Your request was not sent. Please try again.",
   "tradeModal.cancel": "Cancel",
   "tradeModal.selectOwnCar": "Choose a car from your profile",
   "tradeModal.manualCar": "Enter another car manually",
@@ -891,6 +892,7 @@ const he: Record<Key, string> = {
   "tradeModal.notes": "משהו נוסף שכדאי שהמוכר ידע",
   "tradeModal.continue": "המשך",
   "tradeModal.send": "שליחה",
+  "tradeModal.sendFailed": "הבקשה לא נשלחה. נסו לשלוח שוב.",
   "tradeModal.cancel": "ביטול",
   "tradeModal.selectOwnCar": "בחרו רכב מהפרופיל שלכם",
   "tradeModal.manualCar": "הזנת רכב אחר ידנית",
@@ -1411,6 +1413,7 @@ const ru: Record<Key, string> = {
   "tradeModal.notes": "Что ещё стоит знать продавцу",
   "tradeModal.continue": "Продолжить",
   "tradeModal.send": "Отправить",
+  "tradeModal.sendFailed": "Запрос не отправлен. Попробуйте ещё раз.",
   "tradeModal.cancel": "Отмена",
   "tradeModal.selectOwnCar": "Выберите автомобиль из профиля",
   "tradeModal.manualCar": "Ввести другой автомобиль вручную",
@@ -1669,6 +1672,7 @@ const ar: Record<Key, string> = {
   "businessJoin.confirmEmailBody": "أرسلنا رابط تأكيد لإكمال إنشاء حساب التاجر.",
   "businessJoin.alreadyHaveAccount": "لديك حساب تجاري؟",
   "businessJoin.finishing": "جارٍ إكمال التسجيل...",
+  "tradeModal.sendFailed": "لم يتم إرسال الطلب. حاول مرة أخرى.",
 };
 
 export const translations: Record<Locale, Record<Key, string>> = { en, he, ru, ar };
